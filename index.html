@@ -33,6 +33,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#070a1f;font-family:-a
 #hud.hidden{display:flex!important;visibility:hidden}
 #camera-preview{position:fixed;z-index:5;right:calc(var(--game-safe-right) + 12px);bottom:var(--hud-edge-y);overflow:hidden;padding:0;cursor:pointer}
 #camera-preview img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center 70%;pointer-events:none}
+#open-game-stats{position:fixed;top:var(--hud-edge-y);left:calc(var(--game-safe-left) + 12px);width:44px;height:44px;padding:0;color:#fff;font:700 23px system-ui;cursor:pointer}
+#game-stats-dialog{width:min(440px,calc(100% - var(--game-safe-left) - var(--game-safe-right) - 24px));max-height:calc(100dvh - var(--game-safe-top) - var(--game-safe-bottom) - 24px);margin:auto;padding:16px;border:1px solid #49425e;border-radius:20px;background:#101026;color:#f8f6ff;overflow:auto;touch-action:pan-y}
+#game-stats-dialog::backdrop{background:#070a1fc9}
+#game-stats-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#game-stats-dialog h2{margin:0;color:#ffd36b;font-size:20px}
+#game-stats-dialog button{width:44px;height:44px;padding:0;color:#fff;font-size:24px;cursor:pointer}
+#game-stats-dialog table{width:100%;border-collapse:collapse;font-size:clamp(11px,3.2vw,15px)}
+#game-stats-dialog th,#game-stats-dialog td{padding:10px 3px;border-bottom:1px solid #44435e;text-align:right}
+#game-stats-dialog th:first-child{text-align:left}
 @media (orientation:landscape) and (max-height:500px){
   #overlay{
     bottom:auto;height:100dvh;
@@ -55,11 +64,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#070a1f;font-family:-a
 <div id="flash"></div>
 <button type="button" class="pill" id="camera-preview" aria-label="Переключить камеру"><img alt=""></button>
 <div id="overlay">
+  <button type="button" class="pill" id="open-game-stats" aria-label="Статистика игры" aria-haspopup="dialog">ⓘ</button>
   <h1 id="title">Побег<br>от копов</h1>
   <p id="sub">Уходи от погони, обгоняй трафик и собирай деньги.<br>До старта попробуй повернуть: свайпни или тапни влево или вправо.</p>
   <div id="stats"></div>
   <button id="play">ИГРАТЬ</button>
 </div>
+<dialog id="game-stats-dialog" aria-labelledby="game-stats-title">
+  <header>
+    <h2 id="game-stats-title">Статистика игры</h2>
+    <form method="dialog"><button class="pill" aria-label="Закрыть статистику" autofocus>×</button></form>
+  </header>
+  <p id="game-stats-status" role="status"></p>
+  <table class="hidden" id="game-stats-table">
+    <thead><tr><th scope="col">Период</th><th scope="col">Открытия</th><th scope="col">Заезды</th><th scope="col">Игроки</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</dialog>
 
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -610,6 +631,33 @@ function clearObjects() { for (let i = objects.length - 1; i >= 0; i--) removeOb
 
 // ================= Состояние / HUD =================
 const $ = id => document.getElementById(id);
+const statsDialog = $('game-stats-dialog');
+$('open-game-stats').addEventListener('click', async () => {
+  const status = $('game-stats-status');
+  const table = $('game-stats-table');
+  table.classList.add('hidden');
+  status.textContent = 'Загружаем статистику…';
+  statsDialog.showModal();
+  try {
+    const response = await fetch(new URL('/stats', analyticsEndpoint));
+    if (!response.ok) throw new Error('Statistics unavailable');
+    const periods = await response.json();
+    const rows = periods.map(({ label, opens, races, players }) => {
+      const row = document.createElement('tr');
+      const heading = document.createElement('th');
+      heading.scope = 'row';
+      heading.textContent = label;
+      row.append(heading);
+      for (const count of [opens, races, players]) row.insertCell().textContent = count;
+      return row;
+    });
+    table.tBodies[0].replaceChildren(...rows);
+    table.classList.remove('hidden');
+    status.textContent = 'Запуски в Telegram · время Софии';
+  } catch {
+    status.textContent = 'Статистика недоступна. Попробуй чуть позже.';
+  }
+});
 const state = { running: false, over: false, speed: MENU_SPEED, distance: 0, coins: 0, armor: 1, invuln: 0, lane: 1, x: 0, shake: 0, spinV: 0 };
 let rowAcc = 0, time = 0;
 let best = 0;
@@ -632,12 +680,13 @@ function steer(dir) {
   if (nl !== state.lane) { state.lane = nl; haptic('light'); }
 }
 addEventListener('keydown', e => {
+  if (statsDialog.open) return;
   if (e.repeat) return;
   if (['ArrowLeft', 'a', 'A', 'ф', 'Ф'].includes(e.key)) steer(-1);
   if (['ArrowRight', 'd', 'D', 'в', 'В'].includes(e.key)) steer(1);
 });
 let px = null;
-addEventListener('pointerdown', e => { px = e.target.closest('button') ? null : e.clientX; });
+addEventListener('pointerdown', e => { px = statsDialog.open || e.target.closest('button') ? null : e.clientX; });
 addEventListener('pointermove', e => {
   if (px === null) return;
   const dx = e.clientX - px;
