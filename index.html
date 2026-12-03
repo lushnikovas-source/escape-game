@@ -66,6 +66,16 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 // ================= Telegram =================
 const tg = window.Telegram?.WebApp;
+const analyticsEndpoint = 'https://escape-game-stats.lushnikov-a-s.workers.dev/events';
+function trackGameEvent(kind) {
+  if (!analyticsEndpoint || !tg?.initData || !globalThis.crypto?.randomUUID) return;
+  fetch(analyticsEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: crypto.randomUUID(), kind, initData: tg.initData }),
+    keepalive: true
+  }).catch(() => {});
+}
 try {
   tg?.setBackgroundColor?.('#070a1f');
   tg?.setHeaderColor?.(tg.isVersionAtLeast?.('6.9') ? '#070a1f' : 'bg_color');
@@ -785,6 +795,7 @@ function gameOver() {
 $('play').addEventListener('click', () => {
   enterTelegramFullscreen();
   startGame();
+  trackGameEvent('race');
 });
 
 const clock = new THREE.Clock();
@@ -792,6 +803,7 @@ renderer.setAnimationLoop(() => {
   update(Math.min(clock.getDelta(), 1 / 30));
   renderer.render(scene, camera);
 });
+trackGameEvent('open');
 </script>
 </body>
 </html>
