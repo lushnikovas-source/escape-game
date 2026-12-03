@@ -14,7 +14,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#070a1f;font-family:-a
   --game-safe-bottom:max(env(safe-area-inset-bottom,0px),calc(var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px)));
   --game-safe-left:max(env(safe-area-inset-left,0px),calc(var(--tg-safe-area-inset-left,0px) + var(--tg-content-safe-area-inset-left,0px)));
 }
-canvas{display:block}
+#game-canvas{position:fixed;inset:0;display:block;width:100%;height:100%}
 :root{--hud-edge-y:max(calc(var(--game-safe-top) + 12px),var(--game-safe-bottom))}
 #hud{position:fixed;top:var(--hud-edge-y);left:calc(var(--game-safe-left) + 12px);right:calc(var(--game-safe-right) + 12px);display:flex;justify-content:space-between;pointer-events:none;color:#fff;font-weight:800;font-size:18px}
 .pill{background:rgba(10,12,30,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14);padding:8px 14px;border-radius:999px}
@@ -66,7 +66,14 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 // ================= Telegram =================
 const tg = window.Telegram?.WebApp;
-try { tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.(); tg?.setHeaderColor?.('#070a1f'); tg?.setBackgroundColor?.('#070a1f'); } catch (e) {}
+try {
+  tg?.setBackgroundColor?.('#070a1f');
+  tg?.setHeaderColor?.(tg.isVersionAtLeast?.('6.9') ? '#070a1f' : 'bg_color');
+  if (tg?.isVersionAtLeast?.('7.10')) tg.setBottomBarColor?.('#070a1f');
+  tg?.ready();
+  tg?.expand();
+  tg?.disableVerticalSwipes?.();
+} catch (e) {}
 const haptic = (type = 'light') => { try { tg?.HapticFeedback?.impactOccurred(type); } catch (e) {} };
 
 const telegramFullscreenAvailable = !!tg?.initData && tg.isVersionAtLeast?.('8.0') &&
@@ -92,7 +99,7 @@ const pick = a => a[Math.random() * a.length | 0];
 // ================= Рендер =================
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
+renderer.domElement.id = 'game-canvas';
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
@@ -142,17 +149,17 @@ let hoodRoll = 0;
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.5, 500);
 let baseFov = 60;
 function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+  const { clientWidth: width, clientHeight: height } = renderer.domElement;
+  if (!width || !height) return;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
   const need = 5.2 / 16 / camera.aspect; // чтобы все 3 полосы влезали на узком экране
   baseFov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(THREE.MathUtils.degToRad(29)), need)));
   camera.fov = cameraMode === 2 ? HOOD_CAMERA.fov : cameraMode === 1 ? LOW_CAMERA.fov : baseFov;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
-if (telegramFullscreenAvailable) {
-  tg.onEvent('fullscreenChanged', () => requestAnimationFrame(resize));
-}
+const canvasResizeObserver = new ResizeObserver(resize);
+canvasResizeObserver.observe(renderer.domElement);
 resize();
 
 // ================= Свет =================
