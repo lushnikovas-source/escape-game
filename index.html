@@ -57,8 +57,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#070a1f;font-family:-a
 #open-news{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;padding:8px 12px;font-size:16px;background:linear-gradient(180deg,#f8dda6,#d4a557);box-shadow:0 6px 0 #92590f}
 #open-news img{width:42px;height:42px;border-radius:7px;object-fit:contain}
 #open-news span,#open-news img{position:relative;z-index:1}
-#open-news[data-new]::before{content:"";position:absolute;inset:0 auto 0 -58%;width:48%;background:linear-gradient(105deg,transparent 12%,#fff6d481 50%,transparent 86%);transform:skewX(-11deg);animation:news-shine 1.15s linear infinite;pointer-events:none}
-@keyframes news-shine{to{left:116%}}
+#open-news[data-new]::before{content:"";position:absolute;inset:0 auto 0 0;width:48%;background:linear-gradient(105deg,transparent 10%,#fff9e0b3 50%,transparent 86%);animation:news-shine 1.15s linear infinite;pointer-events:none}
+@keyframes news-shine{from{transform:translateX(-125%) skewX(-11deg)}to{transform:translateX(245%) skewX(-11deg)}}
 @media (prefers-reduced-motion:reduce){#open-news[data-new]::before{animation:none}}
 @media (orientation:landscape) and (max-height:500px){
   #play,#open-news{min-height:44px}
@@ -778,8 +778,9 @@ const newsDialog = $('news-dialog');
 const newsButton = $('open-news');
 const newsImage = $('news-image');
 const newsNext = $('news-next');
+const newsSeenKey = 'garage-news-seen-shine-v2';
 try {
-  if (localStorage.getItem('garage-news-seen')) newsButton.removeAttribute('data-new');
+  if (localStorage.getItem(newsSeenKey)) newsButton.removeAttribute('data-new');
 } catch {}
 newsButton.addEventListener('click', () => {
   newsImage.src = newsImages[0];
@@ -787,7 +788,7 @@ newsButton.addEventListener('click', () => {
   newsNext.classList.remove('hidden');
   newsDialog.showModal();
   newsButton.removeAttribute('data-new');
-  try { localStorage.setItem('garage-news-seen', '1'); } catch {}
+  try { localStorage.setItem(newsSeenKey, '1'); } catch {}
 });
 newsNext.addEventListener('click', () => {
   newsImage.src = newsImages[1];
